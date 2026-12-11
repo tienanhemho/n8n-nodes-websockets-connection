@@ -12,6 +12,7 @@ WebSocket trigger node with built-in Connection Registry, smart reconnection, an
 - **Safe Data Parsing**: Supports `String`, `JSON` (with configurable invalid-JSON handling: fallback to string, ignore, or error), and `Binary`.
 - **Smart Reconnect**: Exponential backoff with jitter (`Reconnect Base Delay`, `Reconnect Max Delay`), automatic attempt reset on open, and unlimited reconnect support (`-1`).
 - **Heartbeat**: Supports both text heartbeat (`Ping Data`) and native WebSocket ping/pong frames with pong timeout watchdog.
+- **Authentication (Predefined & Generic Credentials)**: Works just like n8n's HTTP Request node — select **Predefined Credential Type → HTTP Login Auth API** (from `n8n-nodes-http-login-auth`) to automatically log in and attach Bearer/Cookie/CSRF headers (with auto-refresh on reconnect!), or choose built-in **Generic Credential Type** (Header Auth, Bearer Auth, Basic Auth, Query Auth, Custom Auth).
 - **Connection Options**: Query parameters, custom headers, subprotocols (`Sec-WebSocket-Protocol`), initial payload (`Init Send Data`), and `Ignore SSL Issues`.
 
 ### 2. Websockets Send Node (`websocketsSendNode`)

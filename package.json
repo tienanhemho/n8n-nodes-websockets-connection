@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-websockets-connection",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "n8n community nodes for WebSocket trigger and send connections",
   "keywords": [
     "n8n-community-node-package",

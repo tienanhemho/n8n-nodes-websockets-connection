@@ -8,7 +8,12 @@ import {
 } from 'n8n-workflow';
 // @ts-ignore
 import WebSocket from 'ws';
-import { parseSubprotocols, webSocketManager } from '../WebsocketsNode/WebSocketManager';
+import { resolveWebSocketAuth } from '../WebsocketsNode/authHelper';
+import {
+	buildWebSocketUrl,
+	parseSubprotocols,
+	webSocketManager,
+} from '../WebsocketsNode/WebSocketManager';
 
 function openOneShotSocket(
 	url: string,
@@ -107,6 +112,64 @@ export class WebsocketsSendNode implements INodeType {
 					},
 				},
 				description: 'The URL of the WebSocket server to connect to',
+			},
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						connectionMode: ['oneShot'],
+					},
+				},
+				options: [
+					{
+						name: 'None',
+						value: 'none',
+					},
+					{
+						name: 'Predefined Credential Type',
+						value: 'predefinedCredentialType',
+						description:
+							'Use a predefined credential such as HTTP Login Auth API (from n8n-nodes-http-login-auth) or OAuth2',
+					},
+					{
+						name: 'Generic Credential Type',
+						value: 'genericCredentialType',
+						description: 'Use built-in Header Auth, Bearer Auth, Basic Auth, Query Auth, or Custom Auth',
+					},
+				],
+				default: 'none',
+			},
+			{
+				displayName: 'Credential Type',
+				name: 'nodeCredentialType',
+				type: 'credentialsSelect',
+				noDataExpression: true,
+				required: true,
+				default: '',
+				credentialTypes: ['extends:oAuth2Api', 'extends:oAuth1Api', 'has:authenticate'],
+				displayOptions: {
+					show: {
+						connectionMode: ['oneShot'],
+						authentication: ['predefinedCredentialType'],
+					},
+				},
+			},
+			{
+				displayName: 'Generic Auth Type',
+				name: 'genericAuthType',
+				type: 'credentialsSelect',
+				required: true,
+				default: '',
+				credentialTypes: ['has:genericAuth'],
+				displayOptions: {
+					show: {
+						connectionMode: ['oneShot'],
+						authentication: ['genericCredentialType'],
+					},
+				},
 			},
 			{
 				displayName: 'Websocket Headers',
@@ -342,11 +405,20 @@ export class WebsocketsSendNode implements INodeType {
 					: false;
 
 				if (connectionMode === 'oneShot') {
-					const websocketUrl = this.getNodeParameter('websocketUrl', i) as string;
+					const rawWebsocketUrl = this.getNodeParameter('websocketUrl', i) as string;
+					const authentication = this.getNodeParameter('authentication', i, 'none') as string;
+					const nodeCredentialType =
+						authentication === 'predefinedCredentialType'
+							? (this.getNodeParameter('nodeCredentialType', i, '') as string)
+							: undefined;
+					const genericAuthType =
+						authentication === 'genericCredentialType'
+							? (this.getNodeParameter('genericAuthType', i, '') as string)
+							: undefined;
 					const headersParameter = this.getNodeParameter('headers', i, {}) as {
 						parameters?: { name: string; value: string }[];
 					};
-					const headers = (headersParameter.parameters ?? []).reduce(
+					const staticHeaders = (headersParameter.parameters ?? []).reduce(
 						(prev: Record<string, string>, current: { name: string; value: string }) => {
 							if (!current.name) return prev;
 							prev[current.name] = current.value;
@@ -354,6 +426,17 @@ export class WebsocketsSendNode implements INodeType {
 						},
 						{},
 					);
+					const resolvedAuth = await resolveWebSocketAuth(this, {
+						authentication,
+						nodeCredentialType,
+						genericAuthType,
+						itemIndex: i,
+					});
+					const headers: Record<string, string> = {
+						...resolvedAuth.headers,
+						...staticHeaders,
+					};
+					const websocketUrl = buildWebSocketUrl(rawWebsocketUrl, resolvedAuth.queryParams);
 					const subprotocolsRaw = this.getNodeParameter('subprotocols', i, '') as string;
 					const connectTimeoutMs = this.getNodeParameter('connectTimeoutMs', i, 10000) as number;
 					const ignoreSslIssues = this.getNodeParameter('ignoreSslIssues', i, false) as boolean;

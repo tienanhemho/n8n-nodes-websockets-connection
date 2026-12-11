@@ -9,6 +9,7 @@ import {
 } from 'n8n-workflow';
 // @ts-ignore
 import WebSocket from 'ws';
+import { resolveWebSocketAuth } from './authHelper';
 import { buildWebSocketUrl, parseSubprotocols, webSocketManager } from './WebSocketManager';
 
 export class WebsocketsNode implements INodeType {
@@ -42,6 +43,57 @@ export class WebsocketsNode implements INodeType {
 				placeholder: 'my-websocket',
 				description:
 					'Unique identifier for this WebSocket connection so Websockets Send Node can target it from anywhere. Leave empty to auto-generate from this node ID.',
+			},
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'None',
+						value: 'none',
+					},
+					{
+						name: 'Predefined Credential Type',
+						value: 'predefinedCredentialType',
+						description:
+							'Use a predefined credential such as HTTP Login Auth API (from n8n-nodes-http-login-auth) or OAuth2',
+					},
+					{
+						name: 'Generic Credential Type',
+						value: 'genericCredentialType',
+						description: 'Use built-in Header Auth, Bearer Auth, Basic Auth, Query Auth, or Custom Auth',
+					},
+				],
+				default: 'none',
+			},
+			{
+				displayName: 'Credential Type',
+				name: 'nodeCredentialType',
+				type: 'credentialsSelect',
+				noDataExpression: true,
+				required: true,
+				default: '',
+				credentialTypes: ['extends:oAuth2Api', 'extends:oAuth1Api', 'has:authenticate'],
+				displayOptions: {
+					show: {
+						authentication: ['predefinedCredentialType'],
+					},
+				},
+			},
+			{
+				displayName: 'Generic Auth Type',
+				name: 'genericAuthType',
+				type: 'credentialsSelect',
+				required: true,
+				default: '',
+				credentialTypes: ['has:genericAuth'],
+				displayOptions: {
+					show: {
+						authentication: ['genericCredentialType'],
+					},
+				},
 			},
 			{
 				displayName: 'Emit Events',
@@ -277,6 +329,15 @@ export class WebsocketsNode implements INodeType {
 		const rawWebsocketUrl = this.getNodeParameter('websocketUrl', '') as string;
 		const customConnectionId = (this.getNodeParameter('connectionId', '') as string).trim();
 		const connectionId = customConnectionId || this.getNode().id;
+		const authentication = this.getNodeParameter('authentication', 'none') as string;
+		const nodeCredentialType =
+			authentication === 'predefinedCredentialType'
+				? (this.getNodeParameter('nodeCredentialType', '') as string)
+				: undefined;
+		const genericAuthType =
+			authentication === 'genericCredentialType'
+				? (this.getNodeParameter('genericAuthType', '') as string)
+				: undefined;
 		const emitEvents = this.getNodeParameter('emitEvents', ['message', 'open', 'close']) as string[];
 		const returnDataType = this.getNodeParameter('returnDataType', 'string') as string;
 		const onInvalidJson = this.getNodeParameter('onInvalidJson', 'fallbackToString') as string;
@@ -311,12 +372,12 @@ export class WebsocketsNode implements INodeType {
 		const queryParameter = this.getNodeParameter('queryParameters', {}) as {
 			parameters?: { name: string; value: string }[];
 		};
-		const websocketUrl = buildWebSocketUrl(rawWebsocketUrl, queryParameter.parameters);
+		const staticQueryParams = queryParameter.parameters ?? [];
 
 		const headersParameter = this.getNodeParameter('headers', {}) as {
 			parameters?: { name: string; value: string }[];
 		};
-		const headers = (headersParameter.parameters ?? []).reduce(
+		const staticHeaders = (headersParameter.parameters ?? []).reduce(
 			(prev: Record<string, string>, current: { name: string; value: string }) => {
 				if (!current.name) return prev;
 				prev[current.name] = current.value;
@@ -352,8 +413,24 @@ export class WebsocketsNode implements INodeType {
 		const run = async (reconnectTimes = 0) => {
 			if (isConfirmClose) return;
 
+			const resolvedAuth = await resolveWebSocketAuth(this, {
+				authentication,
+				nodeCredentialType,
+				genericAuthType,
+				forceRefresh: reconnectTimes > 0,
+			});
+
+			const mergedHeaders: Record<string, string> = {
+				...resolvedAuth.headers,
+				...staticHeaders,
+			};
+			const websocketUrl = buildWebSocketUrl(rawWebsocketUrl, [
+				...resolvedAuth.queryParams,
+				...staticQueryParams,
+			]);
+
 			const wsOptions: WebSocket.ClientOptions = {
-				headers,
+				headers: mergedHeaders,
 				rejectUnauthorized: !ignoreSslIssues,
 			};
 
