@@ -1,0 +1,60 @@
+{
+  "name": "n8n-nodes-websockets-connection",
+  "version": "0.1.0",
+  "description": "n8n community nodes for WebSocket trigger and send connections",
+  "keywords": [
+    "n8n-community-node-package",
+    "websocket",
+    "websockets"
+  ],
+  "license": "MIT",
+  "homepage": "",
+  "author": {
+    "name": "Tiến Hồ",
+    "email": "tienanhemho@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tienanhemho/n8n-nodes-websockets-connection"
+  },
+  "engines": {
+    "node": ">=18.10",
+    "pnpm": ">=9.1"
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc && gulp build:icons",
+    "dev": "tsc --watch",
+    "format": "prettier nodes --write",
+    "lint": "eslint nodes package.json",
+    "lintfix": "eslint nodes package.json --fix",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/nodes/WebsocketsNode/WebsocketsNode.node.js",
+      "dist/nodes/WebsocketsSendNode/WebsocketsSendNode.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/parser": "^7.15.0",
+    "eslint": "^8.56.0",
+    "eslint-plugin-n8n-nodes-base": "^1.16.1",
+    "gulp": "^4.0.2",
+    "n8n-workflow": "*",
+    "prettier": "^3.3.2",
+    "typescript": "^5.5.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
